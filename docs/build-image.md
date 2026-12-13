@@ -42,7 +42,7 @@ Build YARN UI V2? [Y/n]:
 
 # Use your own image
 
-You can seamlessly use the new Docker image in ZooKage by updating [kustomization.yaml](https://github.com/zookage/zookage/blob/v0.6.0/kubernetes/kustomization.yaml){:target="_blank"}.
+You can seamlessly use the new Docker image in ZooKage by updating [kustomization.yaml](https://github.com/zookage/zookage/blob/v0.6.1/kubernetes/kustomization.yaml){:target="_blank"}.
 
 ```diff
  - name: zookage-hadoop
