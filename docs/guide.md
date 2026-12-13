@@ -4,7 +4,7 @@ title: Guide
 permalink: /docs/guide
 ---
 
-Use this guide after the [Quick Start](/docs/quick-start) to run, access, inspect, and configure your ZooKage cluster. Unless stated otherwise, the file paths and examples below refer to ZooKage v0.6.0, the version used in the Quick Start.
+Use this guide after the [Quick Start](/docs/quick-start) to run, access, inspect, and configure your ZooKage cluster. The file paths and examples below refer to ZooKage v0.6.1, the version used in the Quick Start.
 
 - [Start and stop](#start-and-stop)
 - [Connect and use](#connect-and-use)
@@ -20,21 +20,16 @@ Use this guide after the [Quick Start](/docs/quick-start) to run, access, inspec
 
 Use `./bin/ssh [pod [container]]` to open a shell in a pod or container. Without arguments, it connects to `client-node-0`.
 
-The following commands are available on client-node:
+The following commands are available on `client-node` by default:
 
 - `aws`
 - `beeline`
-- `gohdfs` ([colinmarc/hdfs](https://github.com/colinmarc/hdfs))
-- `hbase`
 - `hdfs`
+- `jq`
 - `kinit` and `klist` (for Kerberos authentication)
-- `ozone`
-- `spark-shell`
-- `spark-sql`
-- `trino`
 - `yarn`
 
-On the development version, additional clients must be [enabled separately](#choose-client-tools-development-version).
+Additional clients such as `hbase`, `ozone`, `spark-shell`, `spark-sql`, and `trino` can be [enabled separately](#choose-client-tools).
 
 If Kerberos authentication is enabled, acquire a ticket in the client container before running client commands:
 
@@ -83,7 +78,7 @@ With authentication enabled, HDFS uses HTTPS on port 9871 and Trino uses HTTPS o
 
 ## Configure the cluster
 
-Edit [kustomization.yaml](https://github.com/zookage/zookage/blob/v0.6.0/kubernetes/kustomization.yaml){:target="_blank"} to choose components and image versions, or change configuration files to tune individual services.
+Edit [kustomization.yaml](https://github.com/zookage/zookage/blob/v0.6.1/kubernetes/kustomization.yaml){:target="_blank"} to choose components and image versions, or change configuration files to tune individual services.
 
 ### Choose components
 
@@ -97,11 +92,9 @@ ZooKage includes HDFS, Hive, Tez, and YARN in its default sandbox cluster. Add o
 +- base/spark
 ```
 
-### Choose client tools (development version)
+### Choose client tools
 
-Client selection applies to the unreleased `main` branch. ZooKage v0.6.0 includes all clients.
-
-Hadoop and the utility commands are always available on `client-node`; the default configuration also enables the Hive client (`beeline`). Select additional clients through `patches/client/<component>.yaml` entries in the `patches` section of [kustomization.yaml on main](https://github.com/zookage/zookage/blob/main/kubernetes/kustomization.yaml){:target="_blank"}. Client selection is independent of the server `resources`, so enable the clients you intend to use as well as the corresponding services.
+Hadoop and utility commands are always available on `client-node`; the default configuration also enables the Hive client (`beeline`). Select additional clients through `patches/client/<component>.yaml` entries in the `patches` section of [kustomization.yaml](https://github.com/zookage/zookage/blob/v0.6.1/kubernetes/kustomization.yaml){:target="_blank"}. Client selection is independent of the server `resources`, so enable the clients you intend to use as well as the corresponding services.
 
 For example, enable the Trino CLI by uncommenting its client patch:
 
@@ -150,9 +143,9 @@ You can also [build your own image](/docs/build-image) to test local changes.
 
 ### Change configurations
 
-Service configuration files are in [kubernetes/base/common/config](https://github.com/zookage/zookage/tree/v0.6.0/kubernetes/base/common/config){:target="_blank"}. For example, tune HDFS parameters in [hdfs-site.xml](https://github.com/zookage/zookage/blob/v0.6.0/kubernetes/base/common/config/hdfs/hdfs-site.xml){:target="_blank"}.
+Service configuration files are in [kubernetes/base/common/config](https://github.com/zookage/zookage/tree/v0.6.1/kubernetes/base/common/config){:target="_blank"}. For example, tune HDFS parameters in [hdfs-site.xml](https://github.com/zookage/zookage/blob/v0.6.1/kubernetes/base/common/config/hdfs/hdfs-site.xml){:target="_blank"}.
 
-Template values can be configured in [config-values.yaml](https://github.com/zookage/zookage/blob/v0.6.0/kubernetes/base/common/config/config-values.yaml){:target="_blank"}; `./bin/up` renders them automatically.
+Template values can be configured in [config-values.yaml](https://github.com/zookage/zookage/blob/v0.6.1/kubernetes/base/common/config/config-values.yaml){:target="_blank"}; `./bin/up` renders them automatically.
 
 ### Set up HA
 
@@ -171,4 +164,4 @@ Enable ZooKeeper in `resources` and the HA patches in `patches` in `kustomizatio
 +- path: patches/ha/yarn.yaml
 ```
 
-The [HDFS](https://github.com/zookage/zookage/blob/v0.6.0/kubernetes/patches/ha/hdfs.yaml){:target="_blank"} and [YARN](https://github.com/zookage/zookage/blob/v0.6.0/kubernetes/patches/ha/yarn.yaml){:target="_blank"} patches configure replicas and template values for HA.
+The [HDFS](https://github.com/zookage/zookage/blob/v0.6.1/kubernetes/patches/ha/hdfs.yaml){:target="_blank"} and [YARN](https://github.com/zookage/zookage/blob/v0.6.1/kubernetes/patches/ha/yarn.yaml){:target="_blank"} patches configure replicas and template values for HA.
