@@ -17,7 +17,7 @@ This repository contains the Jekyll sources for [zookage.org](https://zookage.or
 
 - Verify commands, defaults, and file paths against the [ZooKage repository](https://github.com/zookage/zookage) at the tag used by the Quick Start clone command.
 - In console examples, use `$` for commands run on the host and `zookage@client-node-0:~$` for commands run inside the client pod.
-- For release updates, check version references and GitHub links across `docs/`. Verify image tags against the release's `kubernetes/kustomization.yaml` because image suffixes can differ from the release tag.
+- For release updates, check version references and GitHub links across `docs/`. Verify image tags against `images` in the release's `kubernetes/values.yaml` because image suffixes can differ from the release tag.
 
 ## Validation
 

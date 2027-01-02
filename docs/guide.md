@@ -4,7 +4,7 @@ title: Guide
 permalink: /docs/guide
 ---
 
-Use this guide after the [Quick Start](/docs/quick-start) to run, access, inspect, and configure your ZooKage cluster. The file paths and examples below refer to ZooKage v0.6.1, the version used in the Quick Start.
+Use this guide after the [Quick Start](/docs/quick-start) to run, access, inspect, and configure your ZooKage cluster. The file paths and examples below refer to ZooKage v0.7.0, the version used in the Quick Start.
 
 - [Start and stop](#start-and-stop)
 - [Connect and use](#connect-and-use)
@@ -13,7 +13,7 @@ Use this guide after the [Quick Start](/docs/quick-start) to run, access, inspec
 
 ## Start and stop
 
-- `./bin/up` renders configuration templates in a local Docker container, then launches the cluster components.
+- `./bin/up` renders the Kubernetes manifest in a local Docker container, then launches the cluster components.
 - `./bin/down` deletes the resources created by ZooKage.
 
 ## Connect and use
@@ -55,7 +55,7 @@ hdfs-datanode-2                     1/1     Running     0          7m19s
 
 ### Web UI
 
-The following URLs apply when the corresponding components are enabled without the authentication patches. You can access them through a browser on your host machine. This feature is not stable and you may sometimes have to reboot Docker Desktop when the following ports are inaccessible.
+The following URLs apply when the corresponding components are enabled without [authentication](#set-up-authentication-and-authorization). You can access them through a browser on your host machine. This feature is not stable and you may sometimes have to reboot Docker Desktop when the following ports are inaccessible.
 
 - [ZooKage Console](http://localhost:3000/){:target="_blank"}
 - [Keycloak Web UI (username=admin, password=admin)](http://localhost:8080/admin/master/console/)
@@ -78,45 +78,59 @@ With authentication enabled, HDFS uses HTTPS on port 9871 and Trino uses HTTPS o
 
 ## Configure the cluster
 
-Edit [kustomization.yaml](https://github.com/zookage/zookage/blob/v0.6.1/kubernetes/kustomization.yaml){:target="_blank"} to choose components and image versions, or change configuration files to tune individual services.
+The Kubernetes manifests of ZooKage are a [Helm](https://helm.sh/){:target="_blank"} chart in the `kubernetes` directory. Edit [values.yaml](https://github.com/zookage/zookage/blob/v0.7.0/kubernetes/values.yaml){:target="_blank"} to choose components, client tools, and image versions, then apply the changes with `./bin/up`. You don't need to install Helm; ZooKage runs it in a Docker container.
+
+To keep a setup without editing `values.yaml`, write only the settings you want to change in another file and pass it to `./bin/up`:
+
+```console
+$ ./bin/up my-values.yaml
+```
+
+When a cluster is already running, `./bin/up` asks whether to scrap it. Answer `y` after you disable a component; otherwise, its existing resources stay in the cluster.
 
 ### Choose components
 
-ZooKage includes HDFS, Hive, Tez, and YARN in its default sandbox cluster. Add or remove components by editing `resources` in `kustomization.yaml`. For example, to test Spark SQL on Ozone, enable both components:
+ZooKage includes HDFS, Hive, Tez, and YARN in its default sandbox cluster. Add or remove components with `enabled` under `services`. For example, to test Spark SQL on Ozone, enable both components:
 
 ```diff
- resources:
--# - base/ozone
--# - base/spark
-+- base/ozone
-+- base/spark
+   ozone:
+-    enabled: false
++    enabled: true
+     authentication: false
+     authorization: false
+   spark:
+-    enabled: false
++    enabled: true
 ```
+
+A component that another one needs also starts, even if it is not enabled. For example, `spark` starts YARN and HDFS.
 
 ### Choose client tools
 
-Hadoop and utility commands are always available on `client-node`; the default configuration also enables the Hive client (`beeline`). Select additional clients through `patches/client/<component>.yaml` entries in the `patches` section of [kustomization.yaml](https://github.com/zookage/zookage/blob/v0.6.1/kubernetes/kustomization.yaml){:target="_blank"}. Client selection is independent of the server `resources`, so enable the clients you intend to use as well as the corresponding services.
+Hadoop and utility commands are always available on `client-node`; the default configuration also enables the Hive client (`beeline`). Select additional clients with `services.client.tools` in `values.yaml`. Client selection is independent of the components, so enable the clients you intend to use as well as the corresponding components.
 
-For example, enable the Trino CLI by uncommenting its client patch:
+For example, enable the Trino CLI:
 
 ```diff
- patches:
--# - path: patches/client/trino.yaml
-+- path: patches/client/trino.yaml
+       tez: false
+-      trino: false
++      trino: true
+       zookeeper: false
 ```
 
-Client patches are available for `hbase`, `hive`, `ozone`, `spark`, `tez`, `trino`, and `zookeeper`. Each adds the component image and its required configuration mounts. Spark also mounts the Hive configuration for metastore access. Apply the updated configuration with `./bin/up`; selecting only the clients you use reduces the images that must be downloaded before `client-node` starts.
+Client tools are available for `hbase`, `hive`, `ozone`, `spark`, `tez`, `trino`, and `zookeeper`. Each adds the component image and its required configuration mounts. Spark also mounts the Hive configuration for metastore access. Selecting only the clients you use reduces the images that must be downloaded before `client-node` starts.
 
-Enable `patches/client/tez.yaml` to submit Tez jobs directly from `client-node`. Beeline sends queries to HiveServer2, which runs Tez on the server side, so Hive queries do not need the Tez client patch. Keep the server-side `base/tez` resource enabled for Hive on Tez.
+Enable the `tez` client to submit Tez jobs directly from `client-node`. Beeline sends queries to HiveServer2, which runs Tez on the server side, so Hive queries do not need the Tez client.
 
 ### Choose versions
 
-The Docker images used in ZooKage are interchangeable. Replace a `newTag` in `kustomization.yaml` to use a different version. For example:
+The Docker images used in ZooKage are interchangeable. Replace a `tag` under `images` in `values.yaml` to use a different version. For example:
 
 ```diff
- - name: zookage-spark
-   newName: zookage/zookage-spark
--  newTag: 4.1.4-zookage-0.6
-+  newTag: 4.0.1-zookage-0.4
+   spark:
+     repository: zookage/zookage-spark
+-    tag: '4.1.4-zookage-0.6'
++    tag: '4.0.1-zookage-0.4'
 ```
 
 #### Supported versions
@@ -143,25 +157,54 @@ You can also [build your own image](/docs/build-image) to test local changes.
 
 ### Change configurations
 
-Service configuration files are in [kubernetes/base/common/config](https://github.com/zookage/zookage/tree/v0.6.1/kubernetes/base/common/config){:target="_blank"}. For example, tune HDFS parameters in [hdfs-site.xml](https://github.com/zookage/zookage/blob/v0.6.1/kubernetes/base/common/config/hdfs/hdfs-site.xml){:target="_blank"}.
+Service configuration files are in [kubernetes/config](https://github.com/zookage/zookage/tree/v0.7.0/kubernetes/config){:target="_blank"}. For example, tune HDFS parameters in [hdfs-site.xml](https://github.com/zookage/zookage/blob/v0.7.0/kubernetes/config/hdfs/hdfs-site.xml){:target="_blank"}.
 
-Template values can be configured in [config-values.yaml](https://github.com/zookage/zookage/blob/v0.6.1/kubernetes/base/common/config/config-values.yaml){:target="_blank"}; `./bin/up` renders them automatically.
+Some files contain Go templates, which `./bin/up` renders automatically. [_context.tpl](https://github.com/zookage/zookage/blob/v0.7.0/kubernetes/templates/_context.tpl){:target="_blank"} derives their values from the settings in `values.yaml`.
+
+To check the result without starting a cluster, print the Kubernetes manifest:
+
+```console
+$ ./bin/helm template zookage .
+```
+
+### Set up authentication and authorization
+
+Set `authentication` to `true` to require Kerberos authentication from the clients of a service, and `authorization` to `true` to authorize access with Ranger. HDFS, YARN, and MapReduce share `services.hadoop.authentication`.
+
+For example, the following values file protects Hadoop and Hive. The required components, such as Kerberos and Ranger, start automatically.
+
+```yaml
+services:
+  hadoop:
+    authentication: true
+  hdfs:
+    authorization: true
+  yarn:
+    authorization: true
+  hiveMetastore:
+    authorization: true
+  hive:
+    authentication: true
+    authorization: true
+```
+
+Some combinations are not supported. For example, `hive` authentication requires `hadoop` authentication. In such cases, `./bin/up` prints the reason and stops before it changes the cluster.
 
 ### Set up HA
 
 You can enable High Availability for HDFS and YARN to test HA features locally. This is not designed to deploy a production-ready HA cluster.
 
-Enable ZooKeeper in `resources` and the HA patches in `patches` in `kustomization.yaml`:
+Set `ha` to `true` in `values.yaml`. ZooKeeper starts automatically.
 
 ```diff
- resources:
--# - base/zookeeper
-+- base/zookeeper
- patches:
--# - path: patches/ha/hdfs.yaml
--# - path: patches/ha/yarn.yaml
-+- path: patches/ha/hdfs.yaml
-+- path: patches/ha/yarn.yaml
+   hdfs:
+     enabled: true
+     authorization: false
+-    ha: false
++    ha: true
+   yarn:
+     enabled: true
+     authorization: false
+-    ha: false
++    ha: true
 ```
-
-The [HDFS](https://github.com/zookage/zookage/blob/v0.6.1/kubernetes/patches/ha/hdfs.yaml){:target="_blank"} and [YARN](https://github.com/zookage/zookage/blob/v0.6.1/kubernetes/patches/ha/yarn.yaml){:target="_blank"} patches configure replicas and template values for HA.
